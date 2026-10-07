@@ -24,7 +24,14 @@ def barcode(barcode: str = Query(min_length=1)):
         print(f"Estimating missing values for product: {product.product_name} (barcode: {product.code})")
 
         nutriments_str = (' '.join(f'nutriments.{nutriments}:*' for nutriments in product.nutriments.keys()))
-        training_data = search_food(search_term=product.product_name, nutriments=nutriments_str)["hits"]
+
+        try:
+            training_data = search_food(search_term=product.product_name, nutriments=nutriments_str)["hits"]
+        except requests.RequestException as error:
+            raise HTTPException(
+                status_code=502,
+                detail=f"Could not retrieve training data from Open Food Facts: {error}",
+            ) from error
 
         product = predict_missing_values([product] + [Product.model_validate(hit) for hit in training_data])[0]
 
