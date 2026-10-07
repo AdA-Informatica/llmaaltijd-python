@@ -5,18 +5,10 @@ from sklearn.ensemble import RandomForestRegressor
 from sklearn.impute import SimpleImputer
 from sklearn.pipeline import make_pipeline
 
-NUTRIENTS = {
-    "carbohydrates_100g": (("carbohydrates_100g",), "g"),
-    "energy_kcal_100g": (("energy-kcal_100g", "energy_kcal_100g"), "kcal"),
-    "fat_100g": (("fat_100g",), "g"),
-    "fiber_100g": (("fiber_100g", "fibers_100g"), "g"),
-    "proteins_100g": (("proteins_100g", "protein_100g"), "g"),
-    "salt_100g": (("salt_100g",), "g"),
-    "saturated_fat_100g": (("saturated-fat_100g", "saturated_fat_100g"), "g"),
-    "sodium_100g": (("sodium_100g",), "g"),
-    "sugars_100g": (("sugars_100g",), "g"),
-}
+from Models.product_class import nutriments as NUTRIMENT_DEFAULTS
 
+# Use the Open Food Facts nutriment keys as both model targets and features.
+NUTRIENTS = tuple(NUTRIMENT_DEFAULTS)
 MIN_TRAINING_SAMPLES = 20
 MIN_KNOWN_FEATURES = 2
 MODEL_TREES = 100
@@ -39,12 +31,18 @@ def nutrient_value(product, keys: tuple[str, ...]) -> float | None:
 
 
 def predict_missing_values(products):
-    """Train nutrient models from this batch, then fill fields the models can predict."""
+    """Train per-nutrient models from the batch and estimate missing values.
+
+    Products with known target values provide training examples. Products with
+    missing target values are only updated when a model has enough examples and
+    the product has enough known features to make a useful prediction.
+    """
     models: dict[str, tuple[list[str], Any]] = {}
     nutrient_names = list(NUTRIENTS)
 
     # Train one model per nutrient using products that already have that value.
-    for target_name, (target_keys, _) in NUTRIENTS.items():
+    for target_name in nutrient_names:
+        target_keys = (target_name,)
         feature_names = [name for name in nutrient_names if name != target_name]
         training_rows = []
         target_values = []
@@ -54,7 +52,7 @@ def predict_missing_values(products):
             if target is None:
                 continue
 
-            row = [nutrient_value(product, NUTRIENTS[name][0]) for name in feature_names]
+            row = [nutrient_value(product, (name,)) for name in feature_names]
             if sum(value is not None for value in row) < MIN_KNOWN_FEATURES:
                 continue
 
@@ -80,21 +78,26 @@ def predict_missing_values(products):
     for product in products:
         product.estimated_fields = []
 
-        for target_name, (target_keys, _) in NUTRIENTS.items():
+        for target_name in nutrient_names:
+            target_keys = (target_name,)
             if nutrient_value(product, target_keys) is not None:
                 continue
 
             trained = models.get(target_name)
+            if trained is None:
+                continue
 
             feature_names, model = trained
             feature_values = [
-                nutrient_value(product, NUTRIENTS[name][0])
+                nutrient_value(product, (name,))
                 for name in feature_names
             ]
+            if sum(value is not None for value in feature_values) < MIN_KNOWN_FEATURES:
+                continue
 
             row = [math.nan if value is None else value for value in feature_values]
             prediction = float(model.predict([row])[0])
-            maximum = 900.0 if target_name == "energy_kcal_100g" else 100.0
+            maximum = 900.0 if target_name == "energy-kcal_100g" else 100.0
             prediction = max(0.0, min(prediction, maximum))
 
             # Use the original Open Food Facts key in the product's nutriments dict.
