@@ -24,14 +24,9 @@ def barcode(barcode: str = Query(min_length=1)):
         print(f"Estimating missing values for product: {product.product_name} (barcode: {product.code})")
 
         nutriments_str = (' '.join(f'nutriments.{nutriments}:*' for nutriments in product.nutriments.keys()))
-
-        # print(nutriments_str)
-
         training_data = search_food(search_term=product.product_name, nutriments=nutriments_str)["hits"]
 
-        print(training_data)
-
-        # predict_missing_values([product])
+        product = predict_missing_values([product] + [Product.model_validate(hit) for hit in training_data])[0]
 
     return product.model_dump()
 
@@ -50,6 +45,7 @@ def search(search_terms: str = Query(min_length=1)):
 
     for product in search_results:
         if any(value is None for value in product.nutriments.values()):
-            predict_missing_values(search_results)
+            search_results = predict_missing_values(search_results)
+            break  # Only need to predict once for the entire list of products
 
     return [result.model_dump() for result in search_results]
