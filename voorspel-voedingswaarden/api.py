@@ -4,10 +4,12 @@ import requests
 
 from ml_predict import predict_missing_values
 from Models.product_class import Product
+from prep_score_api import router as prep_score_router
 from search_food_api import search as search_food
 from search_food_api import get_by_barcode
 
 app = FastAPI()
+app.include_router(prep_score_router)
 
 #example: /barcode?barcode=1234567890123
 @app.get("/barcode")
