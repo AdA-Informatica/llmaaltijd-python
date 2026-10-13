@@ -1,3 +1,17 @@
-.venv/
+# Python-generated files
 __pycache__/
+*.py[oc]
 *.pyc
+*.egg-info
+build/
+dist/
+wheels/
+
+# Virtual environments
+.venv/
+
+# OS
+.DS_Store
+
+# Jetbrains
+.idea/
