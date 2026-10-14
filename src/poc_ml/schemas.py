@@ -64,7 +64,7 @@ class NovaProductPrediction(BaseModel):
     confidence: float = 0
     used_fields: list[str] = []
     estimated: bool = False
-    predicted_at: datetime = None
+    predicted_at: datetime | None = None
 
 """ Response returned by the nova prediction endpoint. """
 class NovaPredictionResponse(BaseModel):

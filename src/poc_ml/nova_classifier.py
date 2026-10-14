@@ -61,7 +61,7 @@ def predict_products(products: list[NovaProductInput]) -> list[NovaProductPredic
                     confidence=1.0,
                     used_fields=[],
                     estimated=False,
-                    predicted_at=datetime.now(timezone.utc),
+                    predicted_at=None,
                 )
             )
             continue
