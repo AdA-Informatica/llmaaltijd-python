@@ -67,4 +67,4 @@ def predict_nova(request: NovaPredictionRequest) -> NovaPredictionResponse:
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
 
-    return NovaPredictionResponse(predictions)
+    return NovaPredictionResponse(product_predictions=predictions)
