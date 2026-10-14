@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from functools import lru_cache
 from typing import Annotated
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.params import Depends
 
 from poc_ml.classifier import ProductCategoryClassifier
@@ -11,7 +11,11 @@ from poc_ml.schemas import (
     ModelMetadata,
     PredictionRequest,
     PredictionResponse,
+    NovaPredictionRequest,
+    NovaPredictionResponse,
 )
+
+from poc_ml.nova_classifier import predict_products as nova_predict_products
 
 
 app = FastAPI(title="LiveList ML", version="0.1.0")
@@ -54,3 +58,13 @@ def predict_category(request: PredictionRequest) -> PredictionResponse:
         used_fields=prediction.used_fields,
         predicted_at=datetime.now(timezone.utc),
     )
+
+
+@app.post("/v1/nova-predictions", response_model=NovaPredictionResponse)
+def predict_nova(request: NovaPredictionRequest) -> NovaPredictionResponse:
+    try:
+        predictions = nova_predict_products(request.products)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+    return NovaPredictionResponse(predictions)

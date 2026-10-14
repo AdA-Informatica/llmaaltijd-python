@@ -4,14 +4,14 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 
-from llmaaltijd_python.schemas import ProductInput, ProductPrediction
+from .schemas import NovaProductInput, NovaProductPrediction
 
 
 USED_FIELDS = ["product_name", "brands", "categories", "ingredients_text"]
 
 
 def product_to_text(product: ProductInput) -> str:
-    """Combine the product fields used by the NOVA classifier."""
+def product_to_text(product: NovaProductInput) -> str:
     return " ".join(
         value.strip()
         for value in (
@@ -26,8 +26,10 @@ def product_to_text(product: ProductInput) -> str:
 
 def predict_products(products: list[ProductInput]) -> list[ProductPrediction]:
     """Keep known NOVA groups and estimate missing ones, preserving input order."""
+def predict_products(products: list[NovaProductInput]) -> list[NovaProductPrediction]:
     labeled_products = [product for product in products if product.nova_groups is not None]
     products_to_estimate = [product for product in products if product.nova_groups is None]
+
 
     model = None
     if products_to_estimate:
@@ -45,10 +47,11 @@ def predict_products(products: list[ProductInput]) -> list[ProductPrediction]:
         )
 
     predictions: list[ProductPrediction] = []
+    predictions: list[NovaProductPrediction] = []
     for product in products:
         if product.nova_groups is not None:
             predictions.append(
-                ProductPrediction(
+                NovaProductPrediction(
                     product=product,
                     confidence=1.0,
                     used_fields=[],
@@ -66,7 +69,7 @@ def predict_products(products: list[ProductInput]) -> list[ProductPrediction]:
         updated_product = product.model_copy(update={"nova_groups": estimated_group})
 
         predictions.append(
-            ProductPrediction(
+            NovaProductPrediction(
                 product=updated_product,
                 confidence=float(probabilities[best_index]),
                 used_fields=USED_FIELDS,
