@@ -41,3 +41,31 @@ class PredictionResponse(BaseModel):
     used_fields: list[str]
     estimated: bool = True
     predicted_at: datetime
+
+
+""" Product information used by nova classifier. """
+class NovaProductInput(BaseModel):
+    barcode: str
+    product_name: str = ""
+    brands: str = ""
+    categories: str = ""
+    ingredients_text: str = ""
+    nova_groups: int | None = None
+
+
+""" Request sent to the nova score prediction endpoint. """
+class NovaPredictionRequest(BaseModel):
+    products: list[NovaProductInput]
+
+
+""" Response returned by the nova score prediction endpoint. """
+class NovaProductPrediction(BaseModel):
+    product: NovaProductInput
+    confidence: float = 0
+    used_fields: list[str] = []
+    estimated: bool = False
+    predicted_at: datetime | None = None
+
+""" Response returned by the nova prediction endpoint. """
+class NovaPredictionResponse(BaseModel):
+    product_predictions: list[NovaProductPrediction]
