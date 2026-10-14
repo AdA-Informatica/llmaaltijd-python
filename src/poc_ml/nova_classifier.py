@@ -10,7 +10,7 @@ from .schemas import NovaProductInput, NovaProductPrediction
 USED_FIELDS = ["product_name", "brands", "categories", "ingredients_text"]
 
 
-def product_to_text(product: ProductInput) -> str:
+"""Combine the product fields used by the NOVA classifier."""
 def product_to_text(product: NovaProductInput) -> str:
     return " ".join(
         value.strip()
@@ -24,13 +24,14 @@ def product_to_text(product: NovaProductInput) -> str:
     )
 
 
-def predict_products(products: list[ProductInput]) -> list[ProductPrediction]:
-    """Keep known NOVA groups and estimate missing ones, preserving input order."""
+""" Split the products into labeled and unlabeled products and predict the NOVA group for the unlabeled products. """
 def predict_products(products: list[NovaProductInput]) -> list[NovaProductPrediction]:
+    # Split the products into labeled and unlabeled products
     labeled_products = [product for product in products if product.nova_groups is not None]
     products_to_estimate = [product for product in products if product.nova_groups is None]
 
 
+    # Train a model on the labeled products
     model = None
     if products_to_estimate:
         labels = [product.nova_groups for product in labeled_products]
@@ -46,9 +47,10 @@ def predict_products(products: list[NovaProductInput]) -> list[NovaProductPredic
             labels,
         )
 
-    predictions: list[ProductPrediction] = []
+    # Predict the NOVA group for the unlabeled products
     predictions: list[NovaProductPrediction] = []
     for product in products:
+        # If the product already has a NOVA group, we don't need to estimate it
         if product.nova_groups is not None:
             predictions.append(
                 NovaProductPrediction(
@@ -61,6 +63,7 @@ def predict_products(products: list[NovaProductInput]) -> list[NovaProductPredic
             )
             continue
 
+        # If the product doesn't have a NOVA group, we need to estimate it
         assert model is not None
         text = product_to_text(product)
         probabilities = model.predict_proba([text])[0]
