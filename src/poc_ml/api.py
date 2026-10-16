@@ -1,6 +1,6 @@
 from fastapi import FastAPI
-from .category_predict.router import router as category_predict_router
-from .nova_predict.router import router as nova_predict_router
+from .category_prediction.router import router as category_predict_router
+from .nova_prediction.router import router as nova_predict_router
 
 
 app = FastAPI(title="LiveList ML", version="0.1.0")

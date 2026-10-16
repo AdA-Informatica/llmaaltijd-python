@@ -6,7 +6,7 @@ from .classifier import predict_products
 router = APIRouter(prefix="/nova-prediction", tags=["Nova Prediction"])
 
 
-@router.post("/v1/nova-predictions", response_model=PredictionResponse)
+@router.post("/v1/predict", response_model=PredictionResponse)
 def predict_nova(request: PredictionRequest) -> PredictionResponse:
     try:
         predictions = predict_products(request.products)

@@ -33,8 +33,7 @@ def health(model: Classifier) -> dict[str, str]:
     }
 
 
-
-@router.post("/v1/category-predictions", response_model=PredictionResponse)
+@router.post("/v1/predict", response_model=PredictionResponse)
 def predict_category(request: PredictionRequest) -> PredictionResponse:
     model = get_classifier()
     prediction = model.predict(request.product, request.expected_category)
