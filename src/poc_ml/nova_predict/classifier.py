@@ -4,14 +4,14 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 
-from .schemas import NovaProductInput, NovaProductPrediction
+from .schemas import ProductInput, ProductPrediction
 
 
 USED_FIELDS = ["product_name", "brands", "categories", "ingredients_text"]
 
 
 """Combine the product fields used by the NOVA classifier."""
-def product_to_text(product: NovaProductInput) -> str:
+def product_to_text(product: ProductInput) -> str:
     return " ".join(
         value.strip()
         for value in (
@@ -25,7 +25,7 @@ def product_to_text(product: NovaProductInput) -> str:
 
 
 """ Split the products into labeled and unlabeled products and predict the NOVA group for the unlabeled products. """
-def predict_products(products: list[NovaProductInput]) -> list[NovaProductPrediction]:
+def predict_products(products: list[ProductInput]) -> list[ProductPrediction]:
     # Split the products into labeled and unlabeled products
     labeled_products = [product for product in products if product.nova_groups is not None]
     products_to_estimate = [product for product in products if product.nova_groups is None]
@@ -51,12 +51,12 @@ def predict_products(products: list[NovaProductInput]) -> list[NovaProductPredic
             )
 
     # Predict the NOVA group for the unlabeled products
-    predictions: list[NovaProductPrediction] = []
+    predictions: list[ProductPrediction] = []
     for product in products:
         # If the product already has a NOVA group, we don't need to estimate it
         if product.nova_groups is not None:
             predictions.append(
-                NovaProductPrediction(
+                ProductPrediction(
                     product=product,
                     confidence=1.0,
                     used_fields=[],
@@ -71,7 +71,7 @@ def predict_products(products: list[NovaProductInput]) -> list[NovaProductPredic
             updated_product = product.model_copy(update={"nova_groups": SINGLE_LABEL})
 
             predictions.append(
-                NovaProductPrediction(
+                ProductPrediction(
                     product=updated_product,
                     confidence=1.0,
                     used_fields=[],
@@ -91,7 +91,7 @@ def predict_products(products: list[NovaProductInput]) -> list[NovaProductPredic
         updated_product = product.model_copy(update={"nova_groups": estimated_group})
 
         predictions.append(
-            NovaProductPrediction(
+            ProductPrediction(
                 product=updated_product,
                 confidence=float(probabilities[best_index]),
                 used_fields=USED_FIELDS,

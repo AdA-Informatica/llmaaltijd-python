@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
-from poc_ml.schemas import ProductInput
+from .schemas import ProductInput
 
 
 MODEL_SIGNATURE = b"open-food-facts-taxonomy-tfidf-v1"
