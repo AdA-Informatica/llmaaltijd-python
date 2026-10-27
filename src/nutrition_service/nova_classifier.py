@@ -4,14 +4,13 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 
-from .schemas import NovaProductInput, NovaProductPrediction
-
+from .prediction_schemas import NovaProductInput, NovaProductPrediction
 
 USED_FIELDS = ["product_name", "brands", "categories", "ingredients_text"]
 
 
-"""Combine the product fields used by the NOVA classifier."""
 def product_to_text(product: NovaProductInput) -> str:
+    """Combine the product fields used by the NOVA classifier."""
     return " ".join(
         value.strip()
         for value in (
@@ -24,22 +23,27 @@ def product_to_text(product: NovaProductInput) -> str:
     )
 
 
-""" Split the products into labeled and unlabeled products and predict the NOVA group for the unlabeled products. """
 def predict_products(products: list[NovaProductInput]) -> list[NovaProductPrediction]:
+    """Split the products into labeled and unlabeled products and predict the NOVA group for the unlabeled products."""
     # Split the products into labeled and unlabeled products
-    labeled_products = [product for product in products if product.nova_groups is not None]
-    products_to_estimate = [product for product in products if product.nova_groups is None]
-
+    labeled_products = [
+        product for product in products if product.nova_groups is not None
+    ]
+    products_to_estimate = [
+        product for product in products if product.nova_groups is None
+    ]
 
     # Train a model on the labeled products
     model = None
     if products_to_estimate:
         labels = [product.nova_groups for product in labeled_products]
         if len(set(labels)) < 2:
-            SINGLE_LABEL = labels[0]
-            print(f"Only one label found in the labeled products: {SINGLE_LABEL}. All unlabeled products will be assigned this label.")
+            single_label = labels[0]
+            print(
+                f"Only one label found in the labeled products: {single_label}. All unlabeled products will be assigned this label."
+            )
         else:
-            SINGLE_LABEL = None
+            single_label = None
 
             model = make_pipeline(
                 TfidfVectorizer(),
@@ -67,8 +71,8 @@ def predict_products(products: list[NovaProductInput]) -> list[NovaProductPredic
             continue
 
         # If the product doesn't have a NOVA group, we need to estimate it
-        if SINGLE_LABEL is not None:
-            updated_product = product.model_copy(update={"nova_groups": SINGLE_LABEL})
+        if single_label is not None:
+            updated_product = product.model_copy(update={"nova_groups": single_label})
 
             predictions.append(
                 NovaProductPrediction(
@@ -80,7 +84,7 @@ def predict_products(products: list[NovaProductInput]) -> list[NovaProductPredic
                 )
             )
 
-            print(f"Assigned single label {SINGLE_LABEL} to product {product.barcode}.")
+            print(f"Assigned single label {single_label} to product {product.barcode}.")
             continue
 
         assert model is not None

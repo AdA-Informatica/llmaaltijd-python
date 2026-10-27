@@ -1,11 +1,11 @@
-from fastapi import APIRouter, HTTPException, Query
 import requests
+from fastapi import APIRouter, HTTPException, Query
 
-from ml_predict import predict_missing_values
-from Models.product_class import Product
-from prep_score import calculate_prep_score
-from prep_score_config import MIN_SEARCH_LENGTH, SEARCH_RESULT_LIMIT
-from search_food_api import search as search_food
+from nutrition_service.nutrition.config import MIN_SEARCH_LENGTH, SEARCH_RESULT_LIMIT
+from nutrition_service.nutrition.nutrient_estimator import predict_missing_values
+from nutrition_service.nutrition.open_food_facts import search as search_food
+from nutrition_service.nutrition.prep_score import calculate_prep_score
+from nutrition_service.nutrition.schemas import Product
 
 router = APIRouter(prefix="/products")
 
@@ -45,4 +45,3 @@ def search_products(q: str = Query(min_length=MIN_SEARCH_LENGTH)):
 
     results = [with_prep_score(product) for product in products[:SEARCH_RESULT_LIMIT]]
     return sorted(results, key=sort_key)
-

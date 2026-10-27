@@ -5,20 +5,20 @@ from typing import Annotated
 from fastapi import FastAPI, HTTPException
 from fastapi.params import Depends
 
-from poc_ml.classifier import ProductCategoryClassifier
-from poc_ml.schemas import (
+from nutrition_service.category_classifier import ProductCategoryClassifier
+from nutrition_service.nova_classifier import predict_products as nova_predict_products
+from nutrition_service.nutrition.router import router as nutrition_router
+from nutrition_service.prediction_schemas import (
     AlternativePrediction,
     ModelMetadata,
-    PredictionRequest,
-    PredictionResponse,
     NovaPredictionRequest,
     NovaPredictionResponse,
+    PredictionRequest,
+    PredictionResponse,
 )
 
-from poc_ml.nova_classifier import predict_products as nova_predict_products
-
-
-app = FastAPI(title="LiveList ML", version="0.1.0")
+app = FastAPI(title="Nutrition Service", version="0.1.0")
+app.include_router(nutrition_router)
 
 
 @lru_cache
@@ -32,11 +32,7 @@ Classifier = Annotated[ProductCategoryClassifier, Depends(get_classifier)]
 @app.get("/health")
 def health(model: Classifier) -> dict[str, str]:
 
-    return {
-        "status": "ok",
-        "model": model.name,
-        "version": model.version
-    }
+    return {"status": "ok", "model": model.name, "version": model.version}
 
 
 @app.post("/v1/category-predictions", response_model=PredictionResponse)
@@ -53,7 +49,6 @@ def predict_category(request: PredictionRequest) -> PredictionResponse:
             AlternativePrediction(category=category, confidence=confidence)
             for category, confidence in prediction.alternatives
         ],
-
         model=ModelMetadata(name=model.name, version=model.version),
         used_fields=prediction.used_fields,
         predicted_at=datetime.now(timezone.utc),

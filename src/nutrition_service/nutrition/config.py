@@ -18,10 +18,25 @@ PRICE_STATUS_NOT_USED = "not_used"
 # Energy: project choice, not an official guideline.
 HEALTH_FACTORS = {
     "sugars": {"nutriment": "sugars_100g", "best": 5.0, "worst": 22.5, "weight": 20},
-    "saturated_fat": {"nutriment": "saturated-fat_100g", "best": 1.5, "worst": 5.0, "weight": 20},
+    "saturated_fat": {
+        "nutriment": "saturated-fat_100g",
+        "best": 1.5,
+        "worst": 5.0,
+        "weight": 20,
+    },
     "salt": {"nutriment": "salt_100g", "best": 0.3, "worst": 1.5, "weight": 15},
-    "energy": {"nutriment": "energy-kcal_100g", "best": 100.0, "worst": 400.0, "weight": 15},
-    "protein_energy_ratio": {"nutriment": "proteins_100g", "best": 20.0, "worst": 5.0, "weight": 20},
+    "energy": {
+        "nutriment": "energy-kcal_100g",
+        "best": 100.0,
+        "worst": 400.0,
+        "weight": 15,
+    },
+    "protein_energy_ratio": {
+        "nutriment": "proteins_100g",
+        "best": 20.0,
+        "worst": 5.0,
+        "weight": 20,
+    },
     "fiber": {"nutriment": "fiber_100g", "best": 6.0, "worst": 0.0, "weight": 10},
 }
 
