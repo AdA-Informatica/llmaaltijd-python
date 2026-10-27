@@ -5,6 +5,8 @@ import requests
 from ml_predict import predict_missing_values
 from Models.product_class import Product
 from prep_score_api import router as prep_score_router
+from prep_score_api import with_prep_score
+from prep_score_config import BARCODE_PATTERN
 from search_food_api import search as search_food
 from search_food_api import get_by_barcode
 
@@ -13,14 +15,23 @@ app.include_router(prep_score_router)
 
 #example: /barcode?barcode=1234567890123
 @app.get("/barcode")
-def barcode(barcode: str = Query(min_length=1)):
+def barcode(barcode: str = Query(pattern=BARCODE_PATTERN)):
+    """Return one product with its Prep-score. Missing values are estimated first.
+
+    This is the only barcode lookup in the API; /products only offers search.
+    """
     try: 
-        product = Product.model_validate(get_by_barcode(barcode)["hits"][0])
+        hits = get_by_barcode(barcode)["hits"]
     except requests.RequestException as error:
         raise HTTPException(
             status_code=502,
             detail=f"Could not retrieve product from Open Food Facts: {error}",
         ) from error
+
+    if not hits:
+        raise HTTPException(status_code=404, detail=f"Product {barcode} not found")
+
+    product = Product.model_validate(hits[0])
 
     if any(value is None for value in product.nutriments.values()):
         print(f"Estimating missing values for product: {product.product_name} (barcode: {product.code})")
@@ -37,7 +48,7 @@ def barcode(barcode: str = Query(min_length=1)):
 
         product = predict_missing_values([product] + [Product.model_validate(hit) for hit in training_data])[0]
 
-    return product.model_dump()
+    return with_prep_score(product)
 
 
 # example: /search?search_terms=chocolate

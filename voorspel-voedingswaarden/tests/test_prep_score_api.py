@@ -56,37 +56,5 @@ class SearchProductsTest(unittest.TestCase):
         self.assertEqual(context.exception.status_code, 502)
 
 
-class ProductByBarcodeTest(unittest.TestCase):
-    def test_returns_product_with_prep_score(self):
-        with patch.object(prep_score_api, "get_by_barcode", return_value={"hits": [hit("3017624010701", sugars=5)]}):
-            result = prep_score_api.product_by_barcode(barcode="3017624010701")
-
-        self.assertEqual(result["code"], "3017624010701")
-        self.assertIn("total", result["prep_score"])
-
-    def test_unknown_barcode_returns_404(self):
-        with patch.object(prep_score_api, "get_by_barcode", return_value={"hits": []}):
-            with self.assertRaises(HTTPException) as context:
-                prep_score_api.product_by_barcode(barcode="4335619432321")
-
-        self.assertEqual(context.exception.status_code, 404)
-
-    def test_missing_values_are_estimated_with_training_data(self):
-        with patch.object(prep_score_api, "get_by_barcode", return_value={"hits": [hit("3017624010701", sugars=5, missing_fiber=True)]}), \
-                patch.object(prep_score_api, "search_food", return_value={"hits": [hit("10000000", sugars=5)]}) as search, \
-                patch.object(prep_score_api, "predict_missing_values", side_effect=no_estimates) as predict:
-            prep_score_api.product_by_barcode(barcode="3017624010701")
-
-        search.assert_called_once()
-        predict.assert_called_once()
-
-    def test_open_food_facts_error_returns_502(self):
-        with patch.object(prep_score_api, "get_by_barcode", side_effect=requests.Timeout("slow")):
-            with self.assertRaises(HTTPException) as context:
-                prep_score_api.product_by_barcode(barcode="3017624010701")
-
-        self.assertEqual(context.exception.status_code, 502)
-
-
 if __name__ == "__main__":
     unittest.main()

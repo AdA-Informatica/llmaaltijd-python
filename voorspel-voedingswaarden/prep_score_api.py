@@ -1,11 +1,10 @@
-from fastapi import APIRouter, HTTPException, Path, Query
+from fastapi import APIRouter, HTTPException, Query
 import requests
 
 from ml_predict import predict_missing_values
 from Models.product_class import Product
 from prep_score import calculate_prep_score
-from prep_score_config import BARCODE_PATTERN, MIN_SEARCH_LENGTH, SEARCH_RESULT_LIMIT
-from search_food_api import get_by_barcode
+from prep_score_config import MIN_SEARCH_LENGTH, SEARCH_RESULT_LIMIT
 from search_food_api import search as search_food
 
 router = APIRouter(prefix="/products")
@@ -47,35 +46,3 @@ def search_products(q: str = Query(min_length=MIN_SEARCH_LENGTH)):
     results = [with_prep_score(product) for product in products[:SEARCH_RESULT_LIMIT]]
     return sorted(results, key=sort_key)
 
-
-# example: /products/3017624010701
-@router.get("/{barcode}")
-def product_by_barcode(barcode: str = Path(pattern=BARCODE_PATTERN)):
-    """Return one product with its Prep-score. Missing values are estimated like /barcode."""
-    try:
-        hits = get_by_barcode(barcode)["hits"]
-    except requests.RequestException as error:
-        raise HTTPException(
-            status_code=502,
-            detail=f"Could not retrieve product from Open Food Facts: {error}",
-        ) from error
-
-    if not hits:
-        raise HTTPException(status_code=404, detail=f"Product {barcode} not found")
-
-    product = Product.model_validate(hits[0])
-
-    if has_missing_values(product):
-        nutriments_str = " ".join(f"nutriments.{nutriment}:*" for nutriment in product.nutriments.keys())
-
-        try:
-            training_data = search_food(search_term=product.product_name, nutriments=nutriments_str)["hits"]
-        except requests.RequestException as error:
-            raise HTTPException(
-                status_code=502,
-                detail=f"Could not retrieve training data from Open Food Facts: {error}",
-            ) from error
-
-        product = predict_missing_values([product] + [Product.model_validate(hit) for hit in training_data])[0]
-
-    return with_prep_score(product)
