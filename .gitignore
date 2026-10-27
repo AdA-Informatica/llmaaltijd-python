@@ -1,13 +1,14 @@
 # Python-generated files
 __pycache__/
 *.py[oc]
+*.pyc
+*.egg-info
 build/
 dist/
 wheels/
-*.egg-info
 
 # Virtual environments
-.venv
+.venv/
 
 # OS
 .DS_Store
