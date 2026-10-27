@@ -1,20 +1,20 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from poc_ml.api import app
-
+from nutrition_service.app import app
 
 client = TestClient(app)
 
 
 def predict(expected_category: str, **product_fields) -> dict:
-    product = { "barcode": "8710000000000", **product_fields }
+    product = {"barcode": "8710000000000", **product_fields}
     response = client.post(
         "v1/category-predictions",
-        json={ "expected_category": expected_category, "product": product }
+        json={"expected_category": expected_category, "product": product},
     )
     assert response.status_code == 200
     return response.json()
+
 
 def test_health_exposes_loaded_model() -> None:
     response = client.get("/health")
@@ -27,10 +27,10 @@ def test_health_exposes_loaded_model() -> None:
 def test_predicts_a_yoghurt_product() -> None:
     payload = predict(
         "en:yogurts",
-        product_name="Griekse yoghurt naturel",
+        product_name="Greek natural yogurt",
         brands="Demo Dairy",
         categories=["en:dairies", "en:yogurts"],
-        ingredients_text="melk, yoghurtculturen"
+        ingredients_text="milk, yogurt cultures",
     )
     assert payload["predicted_category"] == "en:yogurts"
     assert payload["matches_expected"] is True
@@ -43,7 +43,7 @@ def test_exact_category_match_has_highest_confidence() -> None:
         "en:rices",
         product_name="Basmati rice",
         categories=["en:rices"],
-        ingredients_text="bastami rice"
+        ingredients_text="bastami rice",
     )
 
     assert payload["predicted_category"] == "en:rices"
@@ -56,7 +56,7 @@ def test_matches_a_custom_ingredient_against_product_text() -> None:
         "custom:taco-shells",
         product_name="Crunchy taco shells",
         categories=["en:corn-products", "en:meal-kits"],
-        ingredients_text="corn flour, sunflower oil, salt"
+        ingredients_text="corn flour, sunflower oil, salt",
     )
 
     assert payload["predicted_category"] == "custom:taco-shells"
@@ -70,7 +70,7 @@ def test_returns_unknown_without_categories_or_text() -> None:
     assert payload["matches_expected"] is False
 
 
-@pytest.mark.parametrize("body", [{}, { "expected_category": "en:rices"}])
+@pytest.mark.parametrize("body", [{}, {"expected_category": "en:rices"}])
 def test_rejects_incomplete_requests(body: dict) -> None:
     response = client.post("/v1/category-predictions", json=body)
 

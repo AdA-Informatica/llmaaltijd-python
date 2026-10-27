@@ -1,11 +1,16 @@
 import unittest
 
-from health_score import calculate_health_score, linear_score
-from Models.product_class import Product
-from prep_score_config import STATUS_INSUFFICIENT_DATA, STATUS_OK
+from nutrition_service.nutrition.config import STATUS_INSUFFICIENT_DATA, STATUS_OK
+from nutrition_service.nutrition.health_score import (
+    calculate_health_score,
+    linear_score,
+)
+from nutrition_service.nutrition.schemas import Product
 
 
-def make_product(nutriments: dict, estimated_fields: list[str] | None = None) -> Product:
+def make_product(
+    nutriments: dict, estimated_fields: list[str] | None = None
+) -> Product:
     return Product(
         code="3017624010701",
         product_name="Test product",
@@ -58,57 +63,81 @@ class HealthScoreTest(unittest.TestCase):
     def test_protein_is_expressed_as_percentage_of_energy(self):
         result = calculate_health_score(make_product(NUTELLA_NUTRIMENTS))
 
-        ratio = next(factor for factor in result["factors"] if factor["key"] == "protein_energy_ratio")
+        ratio = next(
+            factor
+            for factor in result["factors"]
+            if factor["key"] == "protein_energy_ratio"
+        )
         self.assertAlmostEqual(ratio["value"], 4.68)
 
     def test_healthy_product_gets_a_high_score(self):
-        result = calculate_health_score(make_product({
-            "energy-kcal_100g": 90,
-            "proteins_100g": 10,
-            "sugars_100g": 3,
-            "saturated-fat_100g": 0.5,
-            "salt_100g": 0.1,
-            "fiber_100g": 6,
-        }))
+        result = calculate_health_score(
+            make_product(
+                {
+                    "energy-kcal_100g": 90,
+                    "proteins_100g": 10,
+                    "sugars_100g": 3,
+                    "saturated-fat_100g": 0.5,
+                    "salt_100g": 0.1,
+                    "fiber_100g": 6,
+                }
+            )
+        )
 
         self.assertEqual(result["score"], 100)
 
     def test_unknown_factors_are_left_out_and_weights_redistributed(self):
-        result = calculate_health_score(make_product({
-            "energy-kcal_100g": 90,
-            "sugars_100g": 3,
-            "saturated-fat_100g": 0.5,
-            "salt_100g": 0.1,
-        }))
+        result = calculate_health_score(
+            make_product(
+                {
+                    "energy-kcal_100g": 90,
+                    "sugars_100g": 3,
+                    "saturated-fat_100g": 0.5,
+                    "salt_100g": 0.1,
+                }
+            )
+        )
 
         self.assertEqual(result["status"], STATUS_OK)
         self.assertEqual(result["score"], 100)
         self.assertEqual(len(result["factors"]), 4)
 
     def test_too_few_known_factors_gives_no_score(self):
-        result = calculate_health_score(make_product({
-            "sugars_100g": 3,
-            "salt_100g": 0.1,
-            "fiber_100g": 6,
-        }))
+        result = calculate_health_score(
+            make_product(
+                {
+                    "sugars_100g": 3,
+                    "salt_100g": 0.1,
+                    "fiber_100g": 6,
+                }
+            )
+        )
 
         self.assertEqual(result["status"], STATUS_INSUFFICIENT_DATA)
         self.assertIsNone(result["score"])
 
     def test_protein_ratio_is_unknown_without_energy(self):
-        result = calculate_health_score(make_product({
-            "energy-kcal_100g": 0,
-            "proteins_100g": 10,
-            "sugars_100g": 3,
-            "saturated-fat_100g": 0.5,
-            "salt_100g": 0.1,
-        }))
+        result = calculate_health_score(
+            make_product(
+                {
+                    "energy-kcal_100g": 0,
+                    "proteins_100g": 10,
+                    "sugars_100g": 3,
+                    "saturated-fat_100g": 0.5,
+                    "salt_100g": 0.1,
+                }
+            )
+        )
 
         keys = [factor["key"] for factor in result["factors"]]
         self.assertNotIn("protein_energy_ratio", keys)
 
     def test_estimated_values_are_marked(self):
-        result = calculate_health_score(make_product(NUTELLA_NUTRIMENTS, estimated_fields=["fiber_100g", "energy-kcal_100g"]))
+        result = calculate_health_score(
+            make_product(
+                NUTELLA_NUTRIMENTS, estimated_fields=["fiber_100g", "energy-kcal_100g"]
+            )
+        )
 
         estimated = {factor["key"]: factor["estimated"] for factor in result["factors"]}
         self.assertTrue(estimated["fiber"])

@@ -1,11 +1,16 @@
 # Python-generated files
 __pycache__/
 *.py[oc]
-*.pyc
 *.egg-info
 build/
 dist/
 wheels/
+
+# Tool caches and coverage
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
 
 # Virtual environments
 .venv/

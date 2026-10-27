@@ -3,8 +3,9 @@ from datetime import datetime
 from pydantic import BaseModel, Field
 
 
-""" Product information used by classifier. """
 class ProductInput(BaseModel):
+    """Product information used by classifier."""
+
     barcode: str
     product_name: str = ""
     brands: str = ""
@@ -12,26 +13,30 @@ class ProductInput(BaseModel):
     ingredients_text: str = ""
 
 
-""" Request sent to the category prediction endpoint. """
 class PredictionRequest(BaseModel):
+    """Request sent to the category prediction endpoint."""
+
     product: ProductInput
     expected_category: str
 
 
-""" Alternative category returned by the classifier. """
 class AlternativePrediction(BaseModel):
+    """Alternative category returned by the classifier."""
+
     category: str
     confidence: float
 
 
-""" Information about the classifier used for the predictions. """
 class ModelMetadata(BaseModel):
+    """Information about the classifier used for the predictions."""
+
     name: str
     version: str
 
 
-""" Response returned by the category prediction endpoint. """
 class PredictionResponse(BaseModel):
+    """Response returned by the category prediction endpoint."""
+
     predicted_category: str
     expected_category: str
     matches_expected: bool
@@ -43,8 +48,9 @@ class PredictionResponse(BaseModel):
     predicted_at: datetime
 
 
-""" Product information used by nova classifier. """
 class NovaProductInput(BaseModel):
+    """Product information used by nova classifier."""
+
     barcode: str
     product_name: str = ""
     brands: str = ""
@@ -53,19 +59,23 @@ class NovaProductInput(BaseModel):
     nova_groups: int | None = None
 
 
-""" Request sent to the nova score prediction endpoint. """
 class NovaPredictionRequest(BaseModel):
+    """Request sent to the nova score prediction endpoint."""
+
     products: list[NovaProductInput]
 
 
-""" Response returned by the nova score prediction endpoint. """
 class NovaProductPrediction(BaseModel):
+    """Response returned by the nova score prediction endpoint."""
+
     product: NovaProductInput
     confidence: float = 0
     used_fields: list[str] = []
     estimated: bool = False
     predicted_at: datetime | None = None
 
-""" Response returned by the nova prediction endpoint. """
+
 class NovaPredictionResponse(BaseModel):
+    """Response returned by the nova prediction endpoint."""
+
     product_predictions: list[NovaProductPrediction]

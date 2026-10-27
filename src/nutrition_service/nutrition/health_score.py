@@ -1,5 +1,4 @@
-from ml_predict import nutrient_value
-from prep_score_config import (
+from nutrition_service.nutrition.config import (
     ENERGY_NUTRIMENT,
     HEALTH_FACTORS,
     KCAL_PER_GRAM_PROTEIN,
@@ -7,6 +6,7 @@ from prep_score_config import (
     STATUS_INSUFFICIENT_DATA,
     STATUS_OK,
 )
+from nutrition_service.nutrition.nutrient_estimator import nutrient_value
 
 
 def linear_score(value: float, best: float, worst: float) -> float:
@@ -52,20 +52,24 @@ def calculate_health_score(product) -> dict:
         if value is None:
             continue
 
-        factors.append({
-            "key": factor_key,
-            "value": round(value, 2),
-            "score": linear_score(value, factor["best"], factor["worst"]),
-            "weight": factor["weight"],
-            "estimated": is_estimated(product, factor_key),
-        })
+        factors.append(
+            {
+                "key": factor_key,
+                "value": round(value, 2),
+                "score": linear_score(value, factor["best"], factor["worst"]),
+                "weight": factor["weight"],
+                "estimated": is_estimated(product, factor_key),
+            }
+        )
 
     if len(factors) < MIN_KNOWN_FACTORS:
         score = None
         status = STATUS_INSUFFICIENT_DATA
     else:
         total_weight = sum(factor["weight"] for factor in factors)
-        score = round(sum(factor["score"] * factor["weight"] for factor in factors) / total_weight)
+        score = round(
+            sum(factor["score"] * factor["weight"] for factor in factors) / total_weight
+        )
         status = STATUS_OK
 
     for factor in factors:

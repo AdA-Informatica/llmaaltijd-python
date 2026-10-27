@@ -1,6 +1,10 @@
-from health_score import calculate_health_score
-from prep_score_config import HEALTH_WEIGHT_IN_TOTAL, PREP_SCORE_VERSION, PRICE_WEIGHT_IN_TOTAL
-from price_score import calculate_price_score
+from nutrition_service.nutrition.config import (
+    HEALTH_WEIGHT_IN_TOTAL,
+    PREP_SCORE_VERSION,
+    PRICE_WEIGHT_IN_TOTAL,
+)
+from nutrition_service.nutrition.health_score import calculate_health_score
+from nutrition_service.nutrition.price_score import calculate_price_score
 
 
 def combine_scores(health_score: int | None, price_score: int | None) -> int | None:

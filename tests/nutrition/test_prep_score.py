@@ -1,14 +1,25 @@
 import unittest
 from unittest.mock import patch
 
-import prep_score
-from Models.product_class import Product
-from prep_score import calculate_prep_score, combine_scores
-from prep_score_config import PREP_SCORE_VERSION, PRICE_STATUS_NOT_USED, STATUS_INSUFFICIENT_DATA
+from nutrition_service.nutrition import prep_score
+from nutrition_service.nutrition.config import (
+    PREP_SCORE_VERSION,
+    PRICE_STATUS_NOT_USED,
+    STATUS_INSUFFICIENT_DATA,
+)
+from nutrition_service.nutrition.prep_score import calculate_prep_score, combine_scores
+from nutrition_service.nutrition.schemas import Product
 
 
-def make_product(nutriments: dict, estimated_fields: list[str] | None = None) -> Product:
-    return Product(code="3017624010701", product_name="Test product", nutriments=nutriments, estimated_fields=estimated_fields or [])
+def make_product(
+    nutriments: dict, estimated_fields: list[str] | None = None
+) -> Product:
+    return Product(
+        code="3017624010701",
+        product_name="Test product",
+        nutriments=nutriments,
+        estimated_fields=estimated_fields or [],
+    )
 
 
 HEALTHY_NUTRIMENTS = {
@@ -27,10 +38,14 @@ class PrepScoreTest(unittest.TestCase):
 
         self.assertEqual(result["version"], PREP_SCORE_VERSION)
         self.assertEqual(result["total"], result["health"]["score"])
-        self.assertEqual(result["price"], {"status": PRICE_STATUS_NOT_USED, "score": None})
+        self.assertEqual(
+            result["price"], {"status": PRICE_STATUS_NOT_USED, "score": None}
+        )
 
     def test_based_on_estimates_when_a_factor_is_estimated(self):
-        result = calculate_prep_score(make_product(HEALTHY_NUTRIMENTS, estimated_fields=["fiber_100g"]))
+        result = calculate_prep_score(
+            make_product(HEALTHY_NUTRIMENTS, estimated_fields=["fiber_100g"])
+        )
 
         self.assertTrue(result["based_on_estimates"])
 
@@ -51,11 +66,17 @@ class CombineScoresTest(unittest.TestCase):
         self.assertEqual(combine_scores(80, 20), 80)
 
     def test_price_counts_once_it_has_a_weight(self):
-        with patch.object(prep_score, "HEALTH_WEIGHT_IN_TOTAL", 0.7), patch.object(prep_score, "PRICE_WEIGHT_IN_TOTAL", 0.3):
+        with (
+            patch.object(prep_score, "HEALTH_WEIGHT_IN_TOTAL", 0.7),
+            patch.object(prep_score, "PRICE_WEIGHT_IN_TOTAL", 0.3),
+        ):
             self.assertEqual(combine_scores(80, 20), 62)
 
     def test_missing_price_falls_back_to_health_only(self):
-        with patch.object(prep_score, "HEALTH_WEIGHT_IN_TOTAL", 0.7), patch.object(prep_score, "PRICE_WEIGHT_IN_TOTAL", 0.3):
+        with (
+            patch.object(prep_score, "HEALTH_WEIGHT_IN_TOTAL", 0.7),
+            patch.object(prep_score, "PRICE_WEIGHT_IN_TOTAL", 0.3),
+        ):
             self.assertEqual(combine_scores(80, None), 80)
 
     def test_no_health_score_gives_no_total(self):

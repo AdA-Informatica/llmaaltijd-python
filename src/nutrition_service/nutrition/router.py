@@ -1,26 +1,26 @@
-from fastapi import FastAPI, HTTPException, Query
-from pydantic import ValidationError
 import requests
+from fastapi import APIRouter, HTTPException, Query
 
-from ml_predict import predict_missing_values
-from Models.product_class import Product
-from prep_score_api import router as prep_score_router
-from prep_score_api import with_prep_score
-from prep_score_config import BARCODE_PATTERN
-from search_food_api import search as search_food
-from search_food_api import get_by_barcode
+from nutrition_service.nutrition.config import BARCODE_PATTERN
+from nutrition_service.nutrition.nutrient_estimator import predict_missing_values
+from nutrition_service.nutrition.open_food_facts import get_by_barcode
+from nutrition_service.nutrition.open_food_facts import search as search_food
+from nutrition_service.nutrition.schemas import Product
+from nutrition_service.nutrition.search_router import router as prep_score_router
+from nutrition_service.nutrition.search_router import with_prep_score
 
-app = FastAPI()
-app.include_router(prep_score_router)
+router = APIRouter()
+router.include_router(prep_score_router)
 
-#example: /barcode?barcode=1234567890123
-@app.get("/barcode")
+
+# example: /barcode?barcode=1234567890123
+@router.get("/barcode")
 def barcode(barcode: str = Query(pattern=BARCODE_PATTERN)):
     """Return one product with its Prep-score. Missing values are estimated first.
 
     This is the only barcode lookup in the API; /products only offers search.
     """
-    try: 
+    try:
         hits = get_by_barcode(barcode)["hits"]
     except requests.RequestException as error:
         raise HTTPException(
@@ -34,29 +34,39 @@ def barcode(barcode: str = Query(pattern=BARCODE_PATTERN)):
     product = Product.model_validate(hits[0])
 
     if any(value is None for value in product.nutriments.values()):
-        print(f"Estimating missing values for product: {product.product_name} (barcode: {product.code})")
+        print(
+            f"Estimating missing values for product: {product.product_name} (barcode: {product.code})"
+        )
 
-        nutriments_str = (' '.join(f'nutriments.{nutriments}:*' for nutriments in product.nutriments.keys()))
+        nutriments_str = " ".join(
+            f"nutriments.{nutriments}:*" for nutriments in product.nutriments.keys()
+        )
 
         try:
-            training_data = search_food(search_term=product.product_name, nutriments=nutriments_str)["hits"]
+            training_data = search_food(
+                search_term=product.product_name, nutriments=nutriments_str
+            )["hits"]
         except requests.RequestException as error:
             raise HTTPException(
                 status_code=502,
                 detail=f"Could not retrieve training data from Open Food Facts: {error}",
             ) from error
 
-        product = predict_missing_values([product] + [Product.model_validate(hit) for hit in training_data])[0]
+        product = predict_missing_values(
+            [product] + [Product.model_validate(hit) for hit in training_data]
+        )[0]
 
     return with_prep_score(product)
 
 
 # example: /search?search_terms=chocolate
-@app.get("/search")
+@router.get("/search")
 def search(search_terms: str = Query(min_length=1)):
     """Search Open Food Facts and estimate missing nutrients in the results."""
     try:
-        search_results = [Product.model_validate(hit) for hit in search_food(search_terms)["hits"]]
+        search_results = [
+            Product.model_validate(hit) for hit in search_food(search_terms)["hits"]
+        ]
     except requests.RequestException as error:
         raise HTTPException(
             status_code=502,

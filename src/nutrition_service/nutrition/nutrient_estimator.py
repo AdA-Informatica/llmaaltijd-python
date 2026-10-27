@@ -5,10 +5,10 @@ from sklearn.ensemble import RandomForestRegressor
 from sklearn.impute import SimpleImputer
 from sklearn.pipeline import make_pipeline
 
-from Models.product_class import nutriments as NUTRIMENT_DEFAULTS
+from nutrition_service.nutrition.schemas import NUTRIENT_DEFAULTS
 
 # Use the Open Food Facts nutriment keys as both model targets and features.
-NUTRIENTS = tuple(NUTRIMENT_DEFAULTS)
+NUTRIENTS = tuple(NUTRIENT_DEFAULTS)
 MIN_TRAINING_SAMPLES = 20
 MIN_KNOWN_FEATURES = 2
 MODEL_TREES = 100
@@ -56,7 +56,9 @@ def predict_missing_values(products):
             if sum(value is not None for value in row) < MIN_KNOWN_FEATURES:
                 continue
 
-            training_rows.append([math.nan if value is None else value for value in row])
+            training_rows.append(
+                [math.nan if value is None else value for value in row]
+            )
             target_values.append(target)
 
         if len(training_rows) < MIN_TRAINING_SAMPLES:
@@ -89,8 +91,7 @@ def predict_missing_values(products):
 
             feature_names, model = trained
             feature_values = [
-                nutrient_value(product, (name,))
-                for name in feature_names
+                nutrient_value(product, (name,)) for name in feature_names
             ]
             if sum(value is not None for value in feature_values) < MIN_KNOWN_FEATURES:
                 continue

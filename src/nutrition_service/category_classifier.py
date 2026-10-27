@@ -5,14 +5,15 @@ from dataclasses import dataclass
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
-from poc_ml.schemas import ProductInput
-
+from nutrition_service.prediction_schemas import ProductInput
 
 MODEL_SIGNATURE = b"open-food-facts-taxonomy-tfidf-v1"
 
-""" Result of a category prediction. """
+
 @dataclass(frozen=True)
 class Prediction:
+    """Result of a category prediction."""
+
     category: str
     confidence: float
     alternatives: list[tuple[str, float]]
@@ -29,10 +30,12 @@ def build_product_text(product: ProductInput) -> tuple[str, list[str]]:
     fields = {
         "product_name": product.product_name,
         "brands": product.brands,
-        "categories": " ".join(normalize_category(category) for category in product.categories),
+        "categories": " ".join(
+            normalize_category(category) for category in product.categories
+        ),
         "ingredients_text": product.ingredients_text,
     }
-    filled = { name: value for name, value in fields.items() if value.strip() }
+    filled = {name: value for name, value in fields.items() if value.strip()}
 
     return " ".join(filled.values()).lower(), list(filled)
 
@@ -75,8 +78,14 @@ class ProductCategoryClassifier:
             used_fields=used_fields,
         )
 
-
-    def _decide(self, product: ProductInput, expected_category: str, categories: list[str], text_similarity: float, ranked_categories: list[tuple[str, float]],) -> tuple[str, float]:
+    def _decide(
+        self,
+        product: ProductInput,
+        expected_category: str,
+        categories: list[str],
+        text_similarity: float,
+        ranked_categories: list[tuple[str, float]],
+    ) -> tuple[str, float]:
 
         # 1. Exact match with the categories from the product.
         if expected_category in categories:
@@ -113,9 +122,10 @@ class ProductCategoryClassifier:
         searchable = f"{product.product_name} {product.ingredients_text}".lower()
         return normalize_category(expected_category) in searchable
 
-
     @staticmethod
-    def _similarities(expected_category: str, text: str, categories: list[str]) -> tuple[float, list[float]]:
+    def _similarities(
+        expected_category: str, text: str, categories: list[str]
+    ) -> tuple[float, list[float]]:
         documents = [
             normalize_category(expected_category) or "unknown category",
             text or "unknown product",

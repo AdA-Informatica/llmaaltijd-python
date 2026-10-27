@@ -1,4 +1,4 @@
-from prep_score_config import PRICE_STATUS_NOT_USED
+from nutrition_service.nutrition.config import PRICE_STATUS_NOT_USED
 
 
 def calculate_price_score(product) -> dict:
