@@ -2,6 +2,10 @@ import requests
 from fastapi import APIRouter, HTTPException, Query
 
 from nutrition_service.nutrition.config import BARCODE_PATTERN
+from nutrition_service.nutrition.nova_estimator import (
+    NOVA_GROUP_FILTER,
+    estimate_nova_group,
+)
 from nutrition_service.nutrition.nutrient_estimator import predict_missing_values
 from nutrition_service.nutrition.open_food_facts import get_by_barcode
 from nutrition_service.nutrition.open_food_facts import search as search_food
@@ -13,10 +17,32 @@ router = APIRouter()
 router.include_router(prep_score_router)
 
 
+def with_nova_group(product: Product) -> Product:
+    """Estimate a missing NOVA group from similar products that have one.
+
+    The NOVA group is extra information, so when Open Food Facts can't be
+    reached the product is returned without it instead of failing.
+    """
+    if product.nova_group is not None or not product.product_name:
+        return product
+
+    try:
+        hits = search_food(
+            search_term=product.product_name, nutriments=NOVA_GROUP_FILTER
+        )["hits"]
+    except requests.RequestException as error:
+        print(f"Could not retrieve NOVA training data for {product.code}: {error}")
+        return product
+
+    return estimate_nova_group(product, [Product.model_validate(hit) for hit in hits])
+
+
 # example: /barcode?barcode=1234567890123
 @router.get("/barcode")
 def barcode(barcode: str = Query(pattern=BARCODE_PATTERN)):
-    """Return one product with its Prep-score. Missing values are estimated first.
+    """Return one product with its Prep-score and NOVA group.
+
+    Missing nutrients and a missing NOVA group are estimated first.
 
     This is the only barcode lookup in the API; /products only offers search.
     """
@@ -55,6 +81,9 @@ def barcode(barcode: str = Query(pattern=BARCODE_PATTERN)):
         product = predict_missing_values(
             [product] + [Product.model_validate(hit) for hit in training_data]
         )[0]
+
+    # After the nutrients: predict_missing_values resets estimated_fields.
+    product = with_nova_group(product)
 
     return with_prep_score(product)
 

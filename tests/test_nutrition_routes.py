@@ -30,13 +30,14 @@ def test_main_app_serves_barcode_lookup_with_prep_score():
     with patch.object(
         router,
         "get_by_barcode",
-        return_value={"hits": [hit("3017624010701", sugars=5)]},
+        return_value={"hits": [{**hit("3017624010701", sugars=5), "nova_group": 4}]},
     ):
         response = client.get("/barcode", params={"barcode": "3017624010701"})
 
     assert response.status_code == 200
     assert response.json()["code"] == "3017624010701"
     assert isinstance(response.json()["prep_score"]["total"], int)
+    assert response.json()["nova_group"] == 4
 
 
 def test_main_app_returns_404_for_unknown_barcode():

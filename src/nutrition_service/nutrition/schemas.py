@@ -20,6 +20,7 @@ class Product(BaseModel):
     product_name: str = Field(default="")
     categories_tags: list[str] = Field(default_factory=list)
     nutriments: dict[str, Any] = Field(default_factory=dict)
+    nova_group: int | None = Field(default=None)
     estimated_fields: list[str] = Field(default_factory=list)
 
     def __init__(self, **data: Any):

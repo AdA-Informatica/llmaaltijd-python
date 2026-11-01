@@ -7,13 +7,14 @@ OFF_USER_AGENT = os.getenv(
     "OFF_USER_AGENT",
     "FoodPrepNutritionAPI/1.0 (FoodPrepNutritionAPI@user.com)",
 )
+PRODUCT_FIELDS = "code,product_name,categories_tags,nutriments,nova_group"
 
 
 def get_by_barcode(barcode: str) -> dict:
     """Search Open Food Facts by barcode and return the raw JSON response."""
     params = {
         "q": f"code:{barcode}",
-        "fields": "code,product_name,categories_tags,nutriments",
+        "fields": PRODUCT_FIELDS,
     }
 
     response = requests.get(
@@ -32,7 +33,7 @@ def search(search_term: str, nutriments: str = "nutriments: *") -> dict:
         "q": f"{search_term} {nutriments}",
         "page": 1,
         "page_size": 100,
-        "fields": "code,product_name,categories_tags,nutriments",
+        "fields": PRODUCT_FIELDS,
     }
     response = requests.get(
         OFF_SEARCH_URL,
