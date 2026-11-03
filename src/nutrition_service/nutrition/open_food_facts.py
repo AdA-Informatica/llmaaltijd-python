@@ -32,7 +32,7 @@ def search(
     category: str = "",
 ) -> dict:
     """Search by search term in Open Food Facts and return the raw JSON response."""
-    query = f"{search_terms} lang:nl"
+    query = search_terms
     if category:
         query = f'{query} categories_tags:"en:{category}"'
 
@@ -41,6 +41,7 @@ def search(
 
     params = {
         "q": query,
+        "langs": "nl",
         "page": 1,
         "page_size": 100,
         "fields": PRODUCT_FIELDS,
