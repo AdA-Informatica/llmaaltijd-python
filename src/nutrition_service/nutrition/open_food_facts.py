@@ -40,7 +40,7 @@ def search(
         query = f'{query} nutriments: "{nutriments}"'
 
     params = {
-        "q": f"{search_term} {nutriments} lang:nl",
+        "q": query,
         "page": 1,
         "page_size": 100,
         "fields": PRODUCT_FIELDS,

@@ -90,11 +90,11 @@ def barcode(barcode: str = Query(pattern=BARCODE_PATTERN)):
 
 # example: /search?search_terms=chocolate
 @router.get("/search")
-def search(search_terms: str = Query(min_length=1)):
+def search(search_terms: str = Query(min_length=1), category: str = Query(default="")):
     """Search Open Food Facts and estimate missing nutrients in the results."""
     try:
         search_results = [
-            Product.model_validate(hit) for hit in search_food(search_terms)["hits"]
+            Product.model_validate(hit) for hit in search_food(search_terms=search_terms, category=category)["hits"]
         ]
     except requests.RequestException as error:
         raise HTTPException(

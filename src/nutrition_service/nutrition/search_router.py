@@ -26,14 +26,14 @@ def sort_key(result: dict) -> tuple[bool, int]:
 
 # example: /products/search?q=chocolate
 @router.get("/search")
-def search_products(q: str = Query(min_length=MIN_SEARCH_LENGTH)):
+def search_products(q: str = Query(min_length=MIN_SEARCH_LENGTH), category: str = Query(default="")):
     """Search products and return at most SEARCH_RESULT_LIMIT results, sorted by Prep-score.
 
     Missing values are estimated once for the whole batch (same as /search),
     only the first SEARCH_RESULT_LIMIT products get a Prep-score.
     """
     try:
-        products = [Product.model_validate(hit) for hit in search_food(q)["hits"]]
+        products = [Product.model_validate(hit) for hit in search_food(search_terms=q, category=category)["hits"]]
     except requests.RequestException as error:
         raise HTTPException(
             status_code=502,
