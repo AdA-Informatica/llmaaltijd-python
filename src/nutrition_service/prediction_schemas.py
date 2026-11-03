@@ -8,6 +8,7 @@ class ProductInput(BaseModel):
 
     barcode: str
     product_name: str = ""
+    product_name_nl: str = ""
     brands: str = ""
     categories: list[str] = Field(default_factory=list)
     ingredients_text: str = ""
@@ -53,6 +54,7 @@ class NovaProductInput(BaseModel):
 
     barcode: str
     product_name: str = ""
+    product_name_nl: str = ""
     brands: str = ""
     categories: str = ""
     ingredients_text: str = ""
