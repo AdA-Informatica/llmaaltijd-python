@@ -1,6 +1,4 @@
 import os
-from pprint import pprint
-
 import requests
 
 OFF_SEARCH_URL = "https://search.openfoodfacts.org/search"
