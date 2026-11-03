@@ -2,6 +2,7 @@ import requests
 from fastapi import APIRouter, HTTPException, Query
 
 from nutrition_service.nutrition.config import MIN_SEARCH_LENGTH, SEARCH_RESULT_LIMIT
+from nutrition_service.nutrition.nova_estimator import estimate_nova_groups
 from nutrition_service.nutrition.nutrient_estimator import predict_missing_values
 from nutrition_service.nutrition.open_food_facts import search as search_food
 from nutrition_service.nutrition.prep_score import calculate_prep_score
@@ -31,6 +32,11 @@ def search_products(q: str = Query(min_length=MIN_SEARCH_LENGTH)):
 
     Missing values are estimated once for the whole batch (same as /search),
     only the first SEARCH_RESULT_LIMIT products get a Prep-score.
+
+    Missing NOVA groups are estimated too, learning from the products in the
+    batch that have one, like /barcode does. Without this a product with an
+    unknown NOVA group would skip that penalty and score up to 30 points
+    higher here than on its own product page.
     """
     try:
         products = [Product.model_validate(hit) for hit in search_food(q)["hits"]]
@@ -42,6 +48,9 @@ def search_products(q: str = Query(min_length=MIN_SEARCH_LENGTH)):
 
     if any(has_missing_values(product) for product in products):
         products = predict_missing_values(products)
+
+    # After the nutrients: predict_missing_values resets estimated_fields.
+    products = estimate_nova_groups(products)
 
     results = [with_prep_score(product) for product in products[:SEARCH_RESULT_LIMIT]]
     return sorted(results, key=sort_key)

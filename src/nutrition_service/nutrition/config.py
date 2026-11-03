@@ -102,3 +102,53 @@ SEARCH_RESULT_LIMIT = 10
 
 # Barcodes: EAN-8 up to GTIN-14.
 BARCODE_PATTERN = r"^\d{8,14}$"
+
+# Smarter alternative: a comparable product with a clearly better Prep-score.
+#
+# "Comparable" means sharing an Open Food Facts category. A product's
+# categories_tags run from broad to specific, so the last tag is tried first.
+# When it gives too few alternatives, the next broader tag is tried, at most
+# ALTERNATIVE_CATEGORY_LEVELS tags in total, so "yogurts" never widens to
+# "dairies".
+ALTERNATIVE_CATEGORY_LEVELS = 2
+
+# "Better" means a Prep-score at least this many points higher (project
+# choice). The same difference must also hold on known values alone: factors
+# that are estimated for either product are left out of that second check, so
+# an estimate can never be the only reason for a suggestion.
+MIN_SCORE_IMPROVEMENT = 10
+
+# Of the better products, the one most like the original comes first, so plain
+# yoghurt is replaced by another plain yoghurt and not by the healthiest
+# product in the category. Likeness combines:
+# - the nutrient profile: k-nearest neighbours on these values per 100 g,
+#   standardized within the category so every nutrient counts equally;
+# - the name: TF-IDF on character n-grams.
+# Likeness is rounded to two decimals, so only among practically equally alike
+# products the higher score wins.
+PROFILE_NUTRIENTS = (
+    "energy-kcal_100g",
+    "fat_100g",
+    "saturated-fat_100g",
+    "carbohydrates_100g",
+    "sugars_100g",
+    "fiber_100g",
+    "proteins_100g",
+    "salt_100g",
+)
+PROFILE_SIMILARITY_WEIGHT = 0.6
+NAME_SIMILARITY_WEIGHT = 0.4
+SIMILARITY_DECIMALS = 2
+
+# Number of alternatives returned by default and at most.
+DEFAULT_ALTERNATIVES = 3
+MAX_ALTERNATIVES = 10
+
+# Number of factor differences given as the reason for an alternative.
+MAX_ALTERNATIVE_REASONS = 3
+
+# Status keys of the alternatives response. Laravel translates these.
+ALTERNATIVES_STATUS_OK = "ok"
+ALTERNATIVES_STATUS_NO_CATEGORY = "no_category"
+ALTERNATIVES_STATUS_NO_SCORE = "no_score"
+ALTERNATIVES_STATUS_NONE_FOUND = "none_found"

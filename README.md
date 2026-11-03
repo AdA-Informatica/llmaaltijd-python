@@ -44,7 +44,8 @@ docker compose -f compose.production.yaml up -d
 | --- | --- | --- |
 | GET | `/health` | Service health and category model metadata |
 | GET | `/products/search?q=chocolate` | Products ranked by Prep-score |
-| GET | `/barcode?barcode=3017624010701` | Product nutrition and Prep-score |
+| GET | `/barcode?barcode=3017624010701` | Product nutrition, Prep-score and serving size |
+| GET | `/products/alternatives?barcode=8712800032359` | Comparable products with a clearly better Prep-score |
 | GET | `/search?search_terms=chocolate` | Product search without Prep-scores |
 | POST | `/v1/category-predictions` | Match a product against an expected category |
 | POST | `/v1/nova-predictions` | Estimate missing NOVA groups |

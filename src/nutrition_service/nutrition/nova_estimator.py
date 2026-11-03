@@ -45,3 +45,22 @@ def estimate_nova_group(product: Product, similar_products: list[Product]) -> Pr
     product.nova_group = predictions[0].product.nova_groups
     product.estimated_fields.append(NOVA_GROUP_FIELD)
     return product
+
+
+def estimate_nova_groups(products: list[Product]) -> list[Product]:
+    """Estimate missing NOVA groups in a batch, learning from the products in it that have one.
+
+    Without any labeled product in the batch the groups stay unknown.
+    """
+    missing = [product for product in products if product.nova_group is None]
+    if not missing or len(missing) == len(products):
+        return products
+
+    predictions = predict_products([to_nova_input(product) for product in products])
+
+    for product, prediction in zip(products, predictions, strict=True):
+        if product.nova_group is None:
+            product.nova_group = prediction.product.nova_groups
+            product.estimated_fields.append(NOVA_GROUP_FIELD)
+
+    return products
