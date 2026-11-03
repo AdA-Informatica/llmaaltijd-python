@@ -4,48 +4,91 @@ All thresholds, weights and limits of the Prep-score live in this module,
 so the formula can be explained and changed in one place.
 """
 
-PREP_SCORE_VERSION = "1.0"
+PREP_SCORE_VERSION = "1.1"
 
 # Status keys returned by the API. Laravel translates these for the user.
 STATUS_OK = "ok"
 STATUS_INSUFFICIENT_DATA = "insufficient_data"
 PRICE_STATUS_NOT_USED = "not_used"
 
-# Every health factor gets a score from 0 to 100 per 100 g.
-# "best" gives 100 points, "worst" gives 0 points, values in between are linear.
-# Sugars, saturated fat and salt: UK FSA traffic light thresholds (low / high).
-# Protein and fiber: EU nutrition claims "high protein" (20% of energy) and "high fibre" (6 g).
-# Energy: project choice, not an official guideline.
-HEALTH_FACTORS = {
-    "sugars": {"nutriment": "sugars_100g", "best": 5.0, "worst": 22.5, "weight": 20},
+# How the health score works (version 1.1), following the idea of Nutri-Score:
+# a product starts at 100 points, loses points on what you should limit and
+# gains points on what is good for you. The result is kept between 0 and 100.
+#
+# Every factor first gets a score from 0 to 100: "best" gives 100, "worst"
+# gives 0, values in between are linear. "points" is the most a factor can
+# take away (limit) or add (bonus).
+KIND_LIMIT = "limit"
+KIND_BONUS = "bonus"
+MAX_HEALTH_SCORE = 100
+
+# Limit factors per 100 g. Sugars, saturated fat and salt: UK FSA traffic
+# light thresholds (low / high). Energy: project choice.
+LIMIT_FACTORS = {
+    "sugars": {"nutriment": "sugars_100g", "best": 5.0, "worst": 22.5, "points": 50},
     "saturated_fat": {
         "nutriment": "saturated-fat_100g",
         "best": 1.5,
         "worst": 5.0,
-        "weight": 20,
+        "points": 50,
     },
-    "salt": {"nutriment": "salt_100g", "best": 0.3, "worst": 1.5, "weight": 15},
+    "salt": {"nutriment": "salt_100g", "best": 0.3, "worst": 1.5, "points": 40},
     "energy": {
         "nutriment": "energy-kcal_100g",
         "best": 100.0,
         "worst": 400.0,
-        "weight": 15,
+        "points": 30,
     },
+}
+
+# Drinks are judged per 100 ml with stricter thresholds, like Nutri-Score does.
+# Sugars, saturated fat and salt: UK FSA thresholds for drinks.
+# Energy: Nutri-Score beverages (0 points up to 30 kJ, maximum from 270 kJ).
+BEVERAGE_CATEGORY = "en:beverages"
+BEVERAGE_THRESHOLDS = {
+    "sugars": {"best": 2.5, "worst": 11.25},
+    "saturated_fat": {"best": 0.75, "worst": 2.5},
+    "salt": {"best": 0.3, "worst": 0.75},
+    "energy": {"best": 7.0, "worst": 65.0},
+}
+
+# Processing (NOVA group): the more processed, the more points are lost.
+NOVA_FACTOR = "nova"
+NOVA_GROUP_SCORES = {1: 100, 2: 67, 3: 33, 4: 0}
+NOVA_POINTS = 30
+UNPROCESSED_NOVA_GROUP = 1
+
+# WHO: sugars in fresh fruit, vegetables and milk are not "free sugars" and
+# have no reported adverse effects. So sugars don't cost points when a
+# product is unprocessed (NOVA group 1).
+NATURAL_SUGARS_NOTE = "natural_sugars"
+
+# Bonus factors. Protein and fiber: EU nutrition claims "high protein"
+# (20% of energy) and "high fibre" (6 g per 100 g). Fruit, vegetables and
+# legumes: Nutri-Score (points from 40%, maximum from 80%).
+BONUS_FACTORS = {
     "protein_energy_ratio": {
         "nutriment": "proteins_100g",
         "best": 20.0,
         "worst": 5.0,
-        "weight": 20,
+        "points": 15,
     },
-    "fiber": {"nutriment": "fiber_100g", "best": 6.0, "worst": 0.0, "weight": 10},
+    "fiber": {"nutriment": "fiber_100g", "best": 6.0, "worst": 0.0, "points": 15},
+    "fruits_vegetables_legumes": {
+        "nutriment": "fruits-vegetables-legumes-estimate-from-ingredients_100g",
+        "best": 80.0,
+        "worst": 40.0,
+        "points": 20,
+    },
 }
 
 # Protein provides 4 kcal per gram; used to express protein as a percentage of energy.
 KCAL_PER_GRAM_PROTEIN = 4
 ENERGY_NUTRIMENT = "energy-kcal_100g"
 
-# A health score is only given when at least this many factors are known.
-MIN_KNOWN_FACTORS = 4
+# A health score is only given when at least this many limit factors
+# (sugars, saturated fat, salt, energy) are known.
+MIN_KNOWN_LIMIT_FACTORS = 3
 
 # Share of each component in the total Prep-score.
 # Version 1 has no reliable price data, so price does not count yet.
