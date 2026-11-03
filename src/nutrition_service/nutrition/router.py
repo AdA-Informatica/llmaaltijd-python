@@ -28,7 +28,7 @@ def with_nova_group(product: Product) -> Product:
 
     try:
         hits = search_food(
-            search_term=product.product_name, nutriments=NOVA_GROUP_FILTER
+            search_terms=product.product_name, nutriments=NOVA_GROUP_FILTER
         )["hits"]
     except requests.RequestException as error:
         print(f"Could not retrieve NOVA training data for {product.code}: {error}")
@@ -70,7 +70,7 @@ def barcode(barcode: str = Query(pattern=BARCODE_PATTERN)):
 
         try:
             training_data = search_food(
-                search_term=product.product_name, nutriments=nutriments_str
+                search_terms=product.product_name, nutriments=nutriments_str
             )["hits"]
         except requests.RequestException as error:
             raise HTTPException(
