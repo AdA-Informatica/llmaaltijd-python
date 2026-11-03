@@ -90,6 +90,16 @@ def test_search_ranks_by_prep_score_with_current_product_data(client: TestClient
     assert results[1]["nutriments"]["sugars_100g"] == 20
 
 
+def test_search_can_be_limited_to_one_category(client: TestClient, source: FakeOpenFoodFacts) -> None:
+    source.searches["yoghurt"] = [raw_product("10000001", "Yoghurt naturel")]
+
+    response = client.get("/products/search", params={"q": "yoghurt", "category": "plain-yogurts"})
+
+    assert response.status_code == 200
+    assert source.searched[0] == "yoghurt [plain-yogurts]"
+    assert client.get("/products/search", params={"q": "yoghurt", "category": "<script>"}).status_code == 422
+
+
 def test_search_rejects_too_short_queries(client: TestClient, source: FakeOpenFoodFacts) -> None:
     assert client.get("/products/search", params={"q": "a"}).status_code == 422
     assert source.searched == []

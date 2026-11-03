@@ -41,6 +41,12 @@ PARALLEL_REQUESTS = 5
 PRODUCT_CACHE_SECONDS = 3600
 
 
+def category_tag(category: str) -> str:
+    """The Open Food Facts tag of a category; English ("en:") when no language is given."""
+    category = category.strip().lower()
+    return category if ":" in category else f"en:{category}"
+
+
 class OpenFoodFactsError(Exception):
     """Open Food Facts could not be reached or answered with an error."""
 
@@ -52,7 +58,7 @@ class ProductSource(Protocol):
 
     def products(self, barcodes: list[str]) -> dict[str, RawProduct]: ...
 
-    def search(self, query: str) -> list[RawProduct]: ...
+    def search(self, query: str, category: str = "") -> list[RawProduct]: ...
 
     def search_category(self, category: str) -> list[RawProduct]: ...
 
@@ -107,9 +113,13 @@ class OpenFoodFacts:
             found = pool.map(product_or_none, barcodes)
         return {barcode: product for barcode, product in zip(barcodes, found, strict=True) if product is not None}
 
-    def search(self, query: str) -> list[RawProduct]:
-        """Search Dutch products that have nutrition values."""
-        return self._search(f"{query} nutriments: * lang:{OFF_LANGUAGE}")
+    def search(self, query: str, category: str = "") -> list[RawProduct]:
+        """Search Dutch products that have nutrition values, optionally within one category.
+
+        The category is a tag like "plain-yogurts" or "en:plain-yogurts".
+        """
+        category_filter = f' categories_tags:"{category_tag(category)}"' if category else ""
+        return self._search(f"{query}{category_filter} nutriments: * lang:{OFF_LANGUAGE}")
 
     def search_category(self, category: str) -> list[RawProduct]:
         """Return Dutch products with nutrition values in one category."""
@@ -136,7 +146,13 @@ class OpenFoodFacts:
         body = self._json(
             self._get(
                 OFF_SEARCH_URL,
-                {"q": query, "page": 1, "page_size": OFF_SEARCH_PAGE_SIZE, "fields": OFF_FIELDS},
+                {
+                    "q": query,
+                    "langs": OFF_LANGUAGE,
+                    "page": 1,
+                    "page_size": OFF_SEARCH_PAGE_SIZE,
+                    "fields": OFF_FIELDS,
+                },
             )
         )
         hits = body.get("hits")

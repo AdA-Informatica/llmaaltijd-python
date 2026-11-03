@@ -70,14 +70,14 @@ class Catalog:
         self._complete(batch)
         return with_prep_score(product)
 
-    def search(self, query: str) -> list[ScoredProduct]:
-        """Up to SEARCH_RESULT_LIMIT products, best Prep-score first.
+    def search(self, query: str, category: str = "") -> list[ScoredProduct]:
+        """Up to SEARCH_RESULT_LIMIT products, best Prep-score first, optionally within one category.
 
         The shown results are refreshed from the product API, so they score the
         same here as on their own product page; the rest of the results are
         the batch the estimators learn from.
         """
-        raws = self._source.search(query)
+        raws = self._source.search(query, category)
         shown = [str(raw["code"]) for raw in raws[:SEARCH_RESULT_LIMIT]]
         current = self._source.products(shown)
         products = self._complete(self._parse([current.get(str(raw["code"]), raw) for raw in raws]))

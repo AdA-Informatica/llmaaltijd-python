@@ -61,9 +61,9 @@ class FakeOpenFoodFacts:
     def products(self, barcodes: list[str]) -> dict[str, RawProduct]:
         return {barcode: product for barcode in barcodes if (product := self.product(barcode)) is not None}
 
-    def search(self, query: str) -> list[RawProduct]:
+    def search(self, query: str, category: str = "") -> list[RawProduct]:
         self._maybe_fail()
-        self.searched.append(query)
+        self.searched.append(f"{query} [{category}]" if category else query)
         return self.searches.get(query, [])
 
     def search_category(self, category: str) -> list[RawProduct]:

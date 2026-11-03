@@ -66,9 +66,12 @@ def barcode(barcode: Barcode, catalog: CatalogDependency) -> ScoredProduct:
 def search_products(
     catalog: CatalogDependency,
     q: Annotated[str, Query(min_length=MIN_SEARCH_LENGTH, max_length=100)],
+    category: Annotated[
+        str, Query(max_length=100, pattern=r"^([a-z]{2}:)?[a-z0-9-]*$", description="Category tag, e.g. plain-yogurts")
+    ] = "",
 ) -> list[ScoredProduct]:
-    """Dutch products matching the search, best Prep-score first."""
-    return catalog.search(q)
+    """Dutch products matching the search, best Prep-score first, optionally within one category."""
+    return catalog.search(q, category)
 
 
 @app.get("/products/alternatives", response_model=AlternativesResponse)
