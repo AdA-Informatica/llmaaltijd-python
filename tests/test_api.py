@@ -100,6 +100,26 @@ def test_search_can_be_limited_to_one_category(client: TestClient, source: FakeO
     assert client.get("/products/search", params={"q": "yoghurt", "category": "<script>"}).status_code == 422
 
 
+def test_search_results_come_with_dutch_category_names(client: TestClient, source: FakeOpenFoodFacts) -> None:
+    source.searches["yoghurt"] = [raw_product("10000001", "Yoghurt naturel", categories=["en:plain-yogurts", "en:x"])]
+    source.names = {"en:plain-yogurts": "Natuurlijke yoghurt"}
+
+    results = client.get("/products/search", params={"q": "yoghurt"}).json()
+
+    assert results[0]["category_names"] == {"en:plain-yogurts": "Natuurlijke yoghurt"}
+
+
+def test_search_works_without_category_names_when_the_taxonomy_is_down(
+    client: TestClient, source: FakeOpenFoodFacts
+) -> None:
+    source.searches["yoghurt"] = [raw_product("10000001", "Yoghurt naturel", categories=["en:plain-yogurts"])]
+    source.fail_taxonomy = True
+
+    results = client.get("/products/search", params={"q": "yoghurt"}).json()
+
+    assert results[0]["category_names"] == {}
+
+
 def test_search_rejects_too_short_queries(client: TestClient, source: FakeOpenFoodFacts) -> None:
     assert client.get("/products/search", params={"q": "a"}).status_code == 422
     assert source.searched == []

@@ -81,7 +81,9 @@ class Catalog:
         shown = [str(raw["code"]) for raw in raws[:SEARCH_RESULT_LIMIT]]
         current = self._source.products(shown)
         products = self._complete(self._parse([current.get(str(raw["code"]), raw) for raw in raws]))
-        return sorted((with_prep_score(product) for product in products[:SEARCH_RESULT_LIMIT]), key=score_order)
+        results = sorted((with_prep_score(product) for product in products[:SEARCH_RESULT_LIMIT]), key=score_order)
+        self._name_categories(results)
+        return results
 
     def category(self, category: str) -> list[ScoredProduct]:
         """Every product of a category, completed and scored."""
@@ -188,6 +190,13 @@ class Catalog:
             for reason in reasons:
                 if reason.kind == kind and reason.value in names:
                     reason.label = names[reason.value].lower()
+
+    def _name_categories(self, products: list[ScoredProduct]) -> None:
+        """Give each product the Dutch names of its categories, in one taxonomy call."""
+        tags = sorted({tag for product in products for tag in product.categories_tags})
+        names = self._names("categories", tags) or {}
+        for product in products:
+            product.category_names = {tag: names[tag] for tag in product.categories_tags if tag in names}
 
     def _names(self, tag_type: str, tags: list[str]) -> dict[str, str] | None:
         """Dutch names of tags; None when the taxonomy can't be reached."""

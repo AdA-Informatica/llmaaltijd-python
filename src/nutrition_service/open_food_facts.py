@@ -15,7 +15,8 @@ Every failure is raised as OpenFoodFactsError, so routes can answer 502.
 
 Open Food Facts rate-limits its product API (HTTP 429), so product answers
 are cached for PRODUCT_CACHE_SECONDS and a bulk refresh skips products that
-fail instead of failing as a whole.
+fail instead of failing as a whole. Dutch names change even less, so they
+are cached for TAXONOMY_CACHE_SECONDS; only tags not seen yet are asked for.
 """
 
 import time
@@ -39,6 +40,7 @@ RawProduct = dict[str, Any]
 USER_AGENT = "LLMaaltijd/1.0 (AdA Informatica student project)"
 PARALLEL_REQUESTS = 5
 PRODUCT_CACHE_SECONDS = 3600
+TAXONOMY_CACHE_SECONDS = 86400
 
 
 def category_tag(category: str) -> str:
@@ -73,6 +75,8 @@ class OpenFoodFacts:
         self._session.headers["User-Agent"] = USER_AGENT
         self._cache: dict[str, tuple[float, RawProduct | None]] = {}
         self._cache_lock = Lock()
+        # (tag type, tag) -> (fetched at, Dutch name or None when it has none).
+        self._names: dict[tuple[str, str], tuple[float, str | None]] = {}
 
     def product(self, barcode: str) -> RawProduct | None:
         """Return the raw product, or None when the barcode is unknown (cached)."""
@@ -126,9 +130,24 @@ class OpenFoodFacts:
         return self._search(f'categories_tags:"{category}" nutriments: * lang:{OFF_LANGUAGE}')
 
     def taxonomy_names(self, tag_type: str, tags: list[str]) -> dict[str, str]:
-        """Dutch names of tags (tag_type "categories" or "ingredients") that have one."""
-        if not tags:
-            return {}
+        """Dutch names of tags (tag_type "categories" or "ingredients") that have one (cached)."""
+        now = time.monotonic()
+        with self._cache_lock:
+            cached = {
+                tag: entry[1]
+                for tag in tags
+                if (entry := self._names.get((tag_type, tag))) is not None and now - entry[0] < TAXONOMY_CACHE_SECONDS
+            }
+        missing = sorted({tag for tag in tags if tag not in cached})
+        if missing:
+            fetched = self._fetch_names(tag_type, missing)
+            with self._cache_lock:
+                for tag in missing:
+                    self._names[(tag_type, tag)] = (now, fetched.get(tag))
+            cached.update({tag: fetched.get(tag) for tag in missing})
+        return {tag: name for tag, name in cached.items() if name is not None}
+
+    def _fetch_names(self, tag_type: str, tags: list[str]) -> dict[str, str]:
         body = self._json(
             self._get(
                 OFF_TAXONOMY_URL,

@@ -56,6 +56,8 @@ class Product(BaseModel):
     rejected_fields: list[str] = Field(default_factory=list)
     nova_confidence: float | None = None
     nova_reasons: list[NovaReason] = Field(default_factory=list)
+    # Dutch names of the categories that have one, keyed by tag (search results only).
+    category_names: dict[str, str] = Field(default_factory=dict)
 
     @field_validator("brands", mode="before")
     @classmethod

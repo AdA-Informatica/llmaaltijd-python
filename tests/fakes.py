@@ -52,6 +52,7 @@ class FakeOpenFoodFacts:
         self.categories = categories or {}
         self.names = names or {}
         self.fail = fail
+        self.fail_taxonomy = False
         self.searched: list[str] = []
 
     def product(self, barcode: str) -> RawProduct | None:
@@ -73,6 +74,8 @@ class FakeOpenFoodFacts:
 
     def taxonomy_names(self, tag_type: str, tags: list[str]) -> dict[str, str]:
         self._maybe_fail()
+        if self.fail_taxonomy:
+            raise OpenFoodFactsError("Could not reach Open Food Facts: taxonomy down")
         return {tag: self.names[tag] for tag in tags if tag in self.names}
 
     def _maybe_fail(self) -> None:

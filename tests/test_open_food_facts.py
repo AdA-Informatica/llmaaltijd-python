@@ -10,15 +10,16 @@ from nutrition_service.open_food_facts import OpenFoodFacts, category_tag
 class Recorder(requests.Session):
     """A session that records requests and answers with an empty search."""
 
-    def __init__(self) -> None:
+    def __init__(self, content: bytes = b'{"hits": []}') -> None:
         super().__init__()
         self.sent: list[dict[str, Any]] = []
+        self.content = content
 
     def get(self, url: str | bytes, **kwargs: Any) -> requests.Response:
         self.sent.append(kwargs.get("params") or {})
         response = requests.Response()
         response.status_code = 200
-        response._content = b'{"hits": []}'
+        response._content = self.content
         return response
 
 
@@ -38,3 +39,15 @@ def test_search_filters_on_dutch_products_with_nutrients_and_an_optional_categor
     assert session.sent[0]["q"] == "yoghurt nutriments: * lang:nl"
     assert session.sent[1]["q"] == 'yoghurt categories_tags:"en:plain-yogurts" nutriments: * lang:nl'
     assert session.sent[1]["langs"] == "nl"
+
+
+def test_dutch_names_are_cached_and_only_new_tags_are_asked_for() -> None:
+    session = Recorder(b'{"en:yogurts": {"name": {"nl": "Yoghurts"}}, "en:x": {"name": {}}}')
+    client = OpenFoodFacts(session)
+
+    first = client.taxonomy_names("categories", ["en:yogurts", "en:x"])
+    second = client.taxonomy_names("categories", ["en:yogurts", "en:x", "en:dairies"])
+
+    assert first == {"en:yogurts": "Yoghurts"}
+    assert second == {"en:yogurts": "Yoghurts"}
+    assert [params["tags"] for params in session.sent] == ["en:x,en:yogurts", "en:dairies"]
