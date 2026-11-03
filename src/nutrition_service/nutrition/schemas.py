@@ -18,6 +18,7 @@ NUTRIENT_DEFAULTS = {
 class Product(BaseModel):
     code: str = Field(default="")
     product_name: str = Field(default="")
+    product_name_nl: str = Field(default="")
     categories_tags: list[str] = Field(default_factory=list)
     nutriments: dict[str, Any] = Field(default_factory=dict)
     nova_group: int | None = Field(default=None)
