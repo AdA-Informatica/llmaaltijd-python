@@ -1,65 +1,102 @@
-from datetime import datetime, timezone
+"""HTTP API of the nutrition service, the app's only source of product data.
+
+The app never talks to Open Food Facts or a model directly; it calls these
+endpoints, which return cleaned products with estimates (marked in
+`estimated_fields`), explained NOVA estimates and the Prep-score.
+"""
+
 from functools import lru_cache
 from typing import Annotated
 
-from fastapi import FastAPI, HTTPException
-from fastapi.params import Depends
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.responses import JSONResponse
 
-from nutrition_service.category_classifier import ProductCategoryClassifier
-from nutrition_service.nova_classifier import predict_products as nova_predict_products
-from nutrition_service.nutrition.router import router as nutrition_router
-from nutrition_service.prediction_schemas import (
-    AlternativePrediction,
-    ModelMetadata,
-    NovaPredictionRequest,
-    NovaPredictionResponse,
-    PredictionRequest,
-    PredictionResponse,
+from nutrition_service.catalog import Catalog
+from nutrition_service.config import (
+    BARCODE_PATTERN,
+    DEFAULT_ALTERNATIVES,
+    MAX_ALTERNATIVES,
+    MIN_SEARCH_LENGTH,
+)
+from nutrition_service.models import (
+    AlternativesResponse,
+    EvaluationResponse,
+    RecommendationRequest,
+    RecommendationsResponse,
+    ScoredProduct,
+)
+from nutrition_service.open_food_facts import OpenFoodFacts, OpenFoodFactsError
+
+app = FastAPI(
+    title="LLMaaltijd nutrition service",
+    description="Dutch Open Food Facts products, cleaned, completed with machine learning and scored.",
 )
 
-app = FastAPI(title="Nutrition Service", version="0.1.0")
-app.include_router(nutrition_router)
+Barcode = Annotated[str, Query(pattern=BARCODE_PATTERN, description="EAN-8 up to GTIN-14")]
 
 
 @lru_cache
-def get_classifier() -> ProductCategoryClassifier:
-    return ProductCategoryClassifier()
+def get_catalog() -> Catalog:
+    return Catalog(OpenFoodFacts())
 
 
-Classifier = Annotated[ProductCategoryClassifier, Depends(get_classifier)]
+CatalogDependency = Annotated[Catalog, Depends(get_catalog)]
+
+
+@app.exception_handler(OpenFoodFactsError)
+def open_food_facts_unavailable(request: Request, error: OpenFoodFactsError) -> JSONResponse:
+    return JSONResponse(status_code=502, content={"detail": str(error)})
 
 
 @app.get("/health")
-def health(model: Classifier) -> dict[str, str]:
-
-    return {"status": "ok", "model": model.name, "version": model.version}
-
-
-@app.post("/v1/category-predictions", response_model=PredictionResponse)
-def predict_category(request: PredictionRequest) -> PredictionResponse:
-    model = get_classifier()
-    prediction = model.predict(request.product, request.expected_category)
-
-    return PredictionResponse(
-        predicted_category=prediction.category,
-        expected_category=request.expected_category,
-        matches_expected=prediction.category == request.expected_category,
-        confidence=prediction.confidence,
-        alternatives=[
-            AlternativePrediction(category=category, confidence=confidence)
-            for category, confidence in prediction.alternatives
-        ],
-        model=ModelMetadata(name=model.name, version=model.version),
-        used_fields=prediction.used_fields,
-        predicted_at=datetime.now(timezone.utc),
-    )
+def health() -> dict[str, str]:
+    return {"status": "ok"}
 
 
-@app.post("/v1/nova-predictions", response_model=NovaPredictionResponse)
-def predict_nova(request: NovaPredictionRequest) -> NovaPredictionResponse:
-    try:
-        predictions = nova_predict_products(request.products)
-    except ValueError as error:
-        raise HTTPException(status_code=422, detail=str(error)) from error
+@app.get("/barcode", response_model=ScoredProduct)
+def barcode(barcode: Barcode, catalog: CatalogDependency) -> ScoredProduct:
+    """One product with estimated values, NOVA group (with reasons), serving size and Prep-score."""
+    product = catalog.product(barcode)
+    if product is None:
+        raise HTTPException(status_code=404, detail=f"Product {barcode} not found")
+    return product
 
-    return NovaPredictionResponse(product_predictions=predictions)
+
+@app.get("/products/search", response_model=list[ScoredProduct])
+def search_products(
+    catalog: CatalogDependency,
+    q: Annotated[str, Query(min_length=MIN_SEARCH_LENGTH, max_length=100)],
+    category: Annotated[
+        str, Query(max_length=100, pattern=r"^([a-z]{2}:)?[a-z0-9-]*$", description="Category tag, e.g. plain-yogurts")
+    ] = "",
+) -> list[ScoredProduct]:
+    """Dutch products matching the search, best Prep-score first, optionally within one category."""
+    return catalog.search(q, category)
+
+
+@app.get("/products/alternatives", response_model=AlternativesResponse)
+def alternatives(
+    barcode: Barcode,
+    catalog: CatalogDependency,
+    limit: Annotated[int, Query(ge=1, le=MAX_ALTERNATIVES)] = DEFAULT_ALTERNATIVES,
+) -> AlternativesResponse:
+    """Comparable products from the same category with a clearly better Prep-score."""
+    result = catalog.alternatives(barcode, limit)
+    if result is None:
+        raise HTTPException(status_code=404, detail=f"Product {barcode} not found")
+    return result
+
+
+@app.post("/recommendations", response_model=RecommendationsResponse)
+def recommendations(request: RecommendationRequest, catalog: CatalogDependency) -> RecommendationsResponse:
+    """Products for one user from everyone's interactions, with a cold-start fallback."""
+    return catalog.recommendations(request)
+
+
+@app.get("/evaluation", response_model=EvaluationResponse)
+def evaluation(
+    catalog: CatalogDependency,
+    q: Annotated[str, Query(min_length=MIN_SEARCH_LENGTH, max_length=100)] = "yoghurt",
+) -> EvaluationResponse:
+    """Cross-validated quality of the nutrient and NOVA estimates for a search."""
+    return catalog.evaluate(q)
