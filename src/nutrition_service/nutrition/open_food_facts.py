@@ -26,10 +26,22 @@ def get_by_barcode(barcode: str) -> dict:
     return response.json()
 
 
-def search(search_term: str, nutriments: str = "nutriments: *") -> dict:
+def search(
+    search_terms: str,
+    nutriments: str = "",
+    category: str = "",
+) -> dict:
     """Search by search term in Open Food Facts and return the raw JSON response."""
+    query = search_terms
+    if category:
+        query = f'{query} categories_tags:"en:{category}"'
+
+    if nutriments:
+        query = f'{query} nutriments: "{nutriments}"'
+
     params = {
-        "q": f"{search_term} {nutriments} lang:nl",
+        "q": query,
+        "langs": "nl",
         "page": 1,
         "page_size": 100,
         "fields": PRODUCT_FIELDS,

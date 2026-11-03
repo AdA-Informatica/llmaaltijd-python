@@ -9,8 +9,8 @@ from nutrition_service.nutrition.schemas import NUTRIENT_DEFAULTS
 
 # Use the Open Food Facts nutriment keys as both model targets and features.
 NUTRIENTS = tuple(NUTRIENT_DEFAULTS)
-MIN_TRAINING_SAMPLES = 20
-MIN_KNOWN_FEATURES = 2
+MIN_TRAINING_SAMPLES = 1
+MIN_KNOWN_FEATURES = 0
 MODEL_TREES = 100
 
 
