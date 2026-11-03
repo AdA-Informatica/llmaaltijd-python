@@ -1,7 +1,7 @@
 # Nutrition Service
 
-Python API for product nutrition lookup, missing-nutrient estimation, Prep-scores,
-category matching, and NOVA classification. Built with FastAPI and managed with uv.
+The app's only source of product data: Dutch Open Food Facts products, cleaned, completed with machine
+learning (nutrients, NOVA groups) and scored, plus alternatives and recommendations. Built with FastAPI and managed with uv.
 
 ## Development
 
@@ -42,32 +42,50 @@ docker compose -f compose.production.yaml up -d
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/health` | Service health and category model metadata |
-| GET | `/products/search?q=chocolate` | Products ranked by Prep-score |
-| GET | `/barcode?barcode=3017624010701` | Product nutrition, Prep-score and serving size |
+| GET | `/health` | Service health |
+| GET | `/barcode?barcode=8712800032359` | One product: cleaned values, estimates, NOVA group with reasons, serving size, Prep-score |
+| GET | `/products/search?q=yoghurt` | Dutch products ranked by Prep-score |
 | GET | `/products/alternatives?barcode=8712800032359` | Comparable products with a clearly better Prep-score |
-| GET | `/search?search_terms=chocolate` | Product search without Prep-scores |
-| POST | `/v1/category-predictions` | Match a product against an expected category |
-| POST | `/v1/nova-predictions` | Estimate missing NOVA groups |
+| POST | `/recommendations` | Products for a user from implicit feedback, with a cold-start fallback |
+| GET | `/evaluation?q=yoghurt` | Cross-validated quality of the nutrient and NOVA estimates |
 
 Interactive API documentation is available at `/docs`.
 
+## How it works
+
+Every product goes through the same steps (`catalog.py`), so it scores the same everywhere:
+
+1. **Open Food Facts** (`open_food_facts.py`): the product API (v2) is the source of truth for a product;
+   Search-a-licious finds products and supplies training batches. Its index can lag behind, so shown search
+   results are refreshed from the product API. Dutch products and names only.
+2. **Cleaning** (`cleaning.py`): kJ is converted to kcal, salt and sodium are derived from each other, and
+   impossible values (out of range, a part larger than its whole, energy that doesn't match the
+   macronutrients) are dropped and listed in `rejected_fields`. Duplicates are merged.
+3. **Estimation**: missing nutrients with a random forest per nutrient (`nutrients.py`); missing NOVA groups
+   with semi-supervised self-training on name, categories, ingredients and additives (`nova.py`), returned
+   with a confidence and the properties that weighed most (`nova_reasons`). Estimates are listed in
+   `estimated_fields`.
+4. **Prep-score** (`scoring.py`): an explainable health score; every factor reports its points.
+5. **Alternatives** (`alternatives.py`): same category, at least 10 points better (also on known values
+   alone), most alike nutrient profile (k-nearest neighbours) and name first.
+6. **Recommendations** (`recommendations.py`): matrix factorization of the user-product interactions; new
+   users get what others like, and without history the best products from meal-prep staples (cold start).
+7. **Evaluation** (`evaluation.py`): cross-validation of both estimators against simple baselines, also from
+   the command line: `uv run python -m nutrition_service.evaluation yoghurt`.
+
+All thresholds and weights live in `config.py`.
+
 ## Structure
 
-- `src/nutrition_service/app.py`: application and route registration.
-- `src/nutrition_service/category_classifier.py`: category matching.
-- `src/nutrition_service/nova_classifier.py`: NOVA group prediction.
-- `src/nutrition_service/prediction_schemas.py`: prediction request and response models.
-- `src/nutrition_service/nutrition/`: product lookup, nutrient estimation, scoring,
-  configuration, and HTTP routes.
-- `tests/`: application route tests and nutrition tests.
+- `src/nutrition_service/app.py`: HTTP routes.
+- `src/nutrition_service/catalog.py`: the steps every product goes through.
+- `src/nutrition_service/models.py`: typed products, scores and API responses.
+- `tests/`: one test module per step, plus API tests against a fake Open Food Facts (`tests/fakes.py`).
 
-Nutrition lookup uses Open Food Facts. Set `OFF_USER_AGENT` to identify your
-deployment when making upstream requests. Dependencies are defined in
-`pyproject.toml` and pinned in `uv.lock`.
-
-## Tests
+## Tests and checks
 
 ```sh
 uv run --group dev pytest
+uv run --group dev mypy
+uv run --group dev ruff check src tests
 ```
