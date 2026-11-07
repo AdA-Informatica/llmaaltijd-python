@@ -1,0 +1,23 @@
+services:
+  app:
+    build:
+      context: .
+      target: dev
+    init: true
+    ports:
+      - "${APP_PORT:-8100}:5678"
+    volumes:
+      - .:/app
+    command: >-
+      sh -c "uv sync --locked
+      && exec uvicorn nutrition_service.app:app --host 0.0.0.0 --port 5678 --reload"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:5678/health", timeout=2)'
+      interval: 10s
+      timeout: 3s
+      start_period: 20s
+      retries: 3

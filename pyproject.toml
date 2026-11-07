@@ -1,0 +1,54 @@
+[project]
+name = "nutrition-service"
+version = "0.1.0"
+description = "Product nutrition lookup, nutrient estimation, Prep-scores, and food classification."
+readme = "README.md"
+authors = [
+    { name = "Kane de Nooijer", email = "kanedenooijer@gmail.com" },
+    { name = "Romano Heur", email = "romanoheur1@gmail.com"},
+    { name = "Jelle Thijs", email = "jellesieme2003@gmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.141.1",
+    "pydantic>=2.13.5",
+    "requests>=2.34.2",
+    "scikit-learn>=1.7.2",
+    "uvicorn[standard]>=0.53.0",
+]
+
+[project.scripts]
+nutrition-service = "nutrition_service.__main__:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[build-system]
+requires = ["uv_build>=0.12.16,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28.1",
+    "mypy>=2.4.1",
+    "pytest>=9.1.1",
+    "ruff>=0.17.3",
+    "types-requests>=2.33.0.20261030",
+]
+
+[tool.mypy]
+strict = true
+plugins = ["pydantic.mypy"]
+files = ["src", "tests"]
+
+[[tool.mypy.overrides]]
+module = ["sklearn.*"]
+ignore_missing_imports = true
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
